@@ -1,6 +1,7 @@
 # Copyright 2022-2026 Gentoo Authors
 # Distributed under the terms of the GNU General Public License v2
 # 20261120 - Created by Claude (claude.ai, Anthropic) - scottfk
+# 20261208 - Pin by masking sys-apps/systemd-utils::gentoo instead of a version - Claude - scottfk
 
 # sys-apps/systemd-utils 262 with every program and library replaced by
 # systemd-utils-rs's (a strict-compatibility Rust port, built live from
@@ -10,9 +11,9 @@
 # sys-apps/systemd-utils-262 does it, supplies everything else: rules, hwdb
 # sources, man pages, the .link file, headers and pkg-config files.
 # libsystemd-shared is not installed: only the C programs linked it.
-# systemd-utils-rs ports v262 only; pin it with a package.mask of
-# >sys-apps/systemd-utils-262_p9999.  To go back to C:
-# emerge -1 =sys-apps/systemd-utils-262 (or -K from a binary package).
+# systemd-utils-rs ports v262 only; keep Gentoo's builds out with a
+# package.mask of sys-apps/systemd-utils::gentoo.  To go back to C, remove
+# that mask, then emerge -1 =sys-apps/systemd-utils-262 (or -K from a binary package).
 
 EAPI=8
 
@@ -424,5 +425,6 @@ pkg_postinst() {
 	elog "helpers and libudev are now systemd-utils-rs's.  Its known differences"
 	elog "from C are in ${EROOT}/usr/share/doc/${PF}/systemd-utils-rs/QUIRKS.md*."
 	elog "udevd keeps running the old program until it is restarted (or reboot)."
-	elog "To go back, emerge the C release: emerge -1 =sys-apps/systemd-utils-${SYSTEMD_PV}"
+	elog "To go back, remove any package.mask of sys-apps/systemd-utils::gentoo and"
+	elog "emerge the C release: emerge -1 =sys-apps/systemd-utils-${SYSTEMD_PV}"
 }

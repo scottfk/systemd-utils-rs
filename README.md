@@ -144,19 +144,20 @@ same 12 programs, the same exported libudev symbols on both ABIs (92 functions i
 ## Installing on Gentoo
 
 The ebuild is live (it builds the port from this repository's `main`), so
-it has no keywords and is pinned to the v262 it ports.  As root, with the
+it has no keywords, and Gentoo's own builds are masked.  As root, with the
 ebuild in a local repository (here `localrepo`):
 
 ```sh
 cp -r contrib/gentoo/sys-apps/systemd-utils /var/db/repos/localrepo/sys-apps/
 echo '=sys-apps/systemd-utils-262_p9999 **' > /etc/portage/package.accept_keywords/systemd-utils
-echo '>sys-apps/systemd-utils-262_p9999' > /etc/portage/package.mask/systemd-utils
+echo 'sys-apps/systemd-utils::gentoo' > /etc/portage/package.mask/systemd-utils
 quickpkg --include-config=y sys-apps/systemd-utils   # C's package, to go back to
 emerge -1 =sys-apps/systemd-utils-262_p9999
 ```
 
 udev runs from early boot, so keep the binary package of the C build: it
-puts C back without compiling, even from a rescue shell (`emerge -1K
+puts C back without compiling, even from a rescue shell (remove
+`/etc/portage/package.mask/systemd-utils`, then `emerge -1K
 =sys-apps/systemd-utils-262`; `emerge -1 =sys-apps/systemd-utils-262`
 builds it again).  The running udevd keeps the old program until it is
 restarted (`rc-service udev restart`) or the machine reboots.  The flags
