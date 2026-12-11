@@ -2,6 +2,7 @@
 # Distributed under the terms of the GNU General Public License v2
 # 20261120 - Created by Claude (claude.ai, Anthropic) - scottfk
 # 20261208 - Pin by masking sys-apps/systemd-utils::gentoo instead of a version - Claude - scottfk
+# 20261211 - Inherit rust-toolchain explicitly for rust_abi - Claude - scottfk
 
 # sys-apps/systemd-utils 262 with every program and library replaced by
 # systemd-utils-rs's (a strict-compatibility Rust port, built live from
@@ -32,7 +33,7 @@ RUST_MIN_VER="1.88.0"
 RUST_MULTILIB=1
 
 inherit cargo flag-o-matic git-r3 linux-info meson-multilib
-inherit python-any-r1 shell-completion toolchain-funcs udev
+inherit python-any-r1 rust-toolchain shell-completion toolchain-funcs udev
 
 DESCRIPTION="Utilities split out from systemd for OpenRC users (systemd-utils-rs programs)"
 HOMEPAGE="https://github.com/scottfk/systemd-utils-rs https://systemd.io/"
