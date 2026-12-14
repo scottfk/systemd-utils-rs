@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! `mtd_probe`: identify SmartMedia flash on MTD devices.  A port of
 //! systemd's `src/udev/mtd_probe/mtd_probe.c` and `probe_smartmedia.c`
-//! (v262).
+//! (v262.2).
 
 use shared::errno::{strerror, synthetic};
 use shared::log::{LOG_DEBUG, LOG_WARNING};

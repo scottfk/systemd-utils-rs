@@ -104,10 +104,7 @@ pub fn string_is_safe(p: &[u8], flags: u32) -> bool {
             return false;
         }
     }
-    if flags & STRING_FILENAME != 0 && !filename_is_valid(p) {
-        return false;
-    }
-    true
+    flags & STRING_FILENAME == 0 || filename_is_valid(p)
 }
 
 /// `write_ellipsis(buf, unicode)`.
@@ -145,7 +142,9 @@ pub fn ellipsize_mem(s: &[u8], new_length: usize, percent: u32) -> Option<Vec<u8
     if new_length == 0 {
         return Some(Vec::new());
     }
-    if s.is_ascii() {
+    // ascii_ellipsize_mem() equates bytes with character cells, which
+    // holds for ASCII except for the tab (8 cells).
+    if s.is_ascii() && !s.contains(&b'\t') {
         return Some(ascii_ellipsize_mem(s, new_length, percent));
     }
     // The UTF-8 path, without the ANSI sequence handling.
@@ -156,7 +155,7 @@ pub fn ellipsize_mem(s: &[u8], new_length: usize, percent: u32) -> Option<Vec<u8
     while i < old_length {
         let r = utf8::encoded_valid_unichar(&s[i..])?;
         let c = utf8::encoded_to_unichar(&s[i..]).ok()?.0;
-        let w = if utf8::unichar_iswide(c) { 2 } else { 1 };
+        let w = utf8::unichar_console_width(c);
         if k + w > x {
             break;
         }
@@ -168,7 +167,7 @@ pub fn ellipsize_mem(s: &[u8], new_length: usize, percent: u32) -> Option<Vec<u8
     while t > i && k < new_length {
         let tt = utf8::find_previous_unichar(&s[i..t])? + i;
         let c = utf8::encoded_to_unichar(&s[tt..t]).ok()?.0;
-        let w = if utf8::unichar_iswide(c) { 2 } else { 1 };
+        let w = utf8::unichar_console_width(c);
         if k + w > new_length {
             break;
         }
@@ -285,7 +284,9 @@ pub fn strv_rebreak_lines(l: &[Vec<u8>], width: usize) -> Result<Vec<Vec<u8>>, i
                 }
                 in_prefix = false;
             }
-            let (c, n) = match utf8::encoded_to_unichar(&s[p..]) {
+            // Measured as utf8_console_width() measures, which the callers
+            // size their indents with.
+            let cw = match utf8::char_console_width(&s[p..]) {
                 Ok(x) => x,
                 Err(e) => {
                     crate::log_debug_errno!(
@@ -296,7 +297,7 @@ pub fn strv_rebreak_lines(l: &[Vec<u8>], width: usize) -> Result<Vec<Vec<u8>>, i
                     return Err(e);
                 }
             };
-            w += utf8::unichar_console_width(c);
+            w += cw;
             if w > width
                 && let (Some(b), Some(e)) = (wb, we)
             {
@@ -309,7 +310,7 @@ pub fn strv_rebreak_lines(l: &[Vec<u8>], width: usize) -> Result<Vec<Vec<u8>>, i
                 w = 0;
                 continue;
             }
-            p += n;
+            p += utf8::skip_len(s[p]);
         }
         if after_newline && in_prefix {
             continue;
@@ -453,5 +454,23 @@ mod strverscmp_tests {
         }
         assert_eq!(c(None, Some(b"")), Equal);
         assert_eq!(c(Some(b"1.0"), None), Greater);
+    }
+}
+
+#[cfg(test)]
+mod width_tests {
+    use super::*;
+
+    #[test]
+    fn ellipsize_counts_tabs_as_eight_cells() {
+        // Not ascii_ellipsize_mem(): the tab takes 8 of the 10 cells.
+        assert_eq!(ellipsize_mem(b"a\tbcdefghij", 10, 50).unwrap(), "a…cdefghij".as_bytes());
+        assert_eq!(ellipsize_mem(b"abcdefghijk", 10, 50).unwrap(), "abcde…hijk".as_bytes());
+    }
+
+    #[test]
+    fn rebreak_refuses_what_utf8_is_valid_refuses() {
+        assert_eq!(strv_rebreak_lines(&[b"ab \xc0\x80".to_vec()], 80), Err(-libc::EINVAL));
+        assert_eq!(strv_rebreak_lines(&[b"ab cd".to_vec()], 80), Ok(vec![b"ab cd".to_vec()]));
     }
 }

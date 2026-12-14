@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! `v4l_id`: identify Video4Linux devices.  A port of systemd's
-//! `src/udev/v4l_id/v4l_id.c` (v262).
+//! `src/udev/v4l_id/v4l_id.c` (v262.2).
 
 use shared::errno::{strerror, synthetic};
 use shared::log::{LOG_DEBUG, LOG_WARNING};

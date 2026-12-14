@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 //! `systemd-hwdb`: update or query the hardware database.  A port of
-//! systemd's `src/hwdb/hwdb.c` (v262); the work is in `shared::hwdb`.
+//! systemd's `src/hwdb/hwdb.c` (v262.2); the work is in `shared::hwdb`.
 
 use std::sync::OnceLock;
 

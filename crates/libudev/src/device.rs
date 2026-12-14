@@ -232,7 +232,7 @@ pub extern "C" fn udev_device_new_from_environment(udev: *mut udev) -> *mut udev
             shared::log::log_assert_failed(
                 "strv",
                 "src/libsystemd/sd-device/device-private.c",
-                475,
+                473,
                 "device_new_from_strv",
             );
         }

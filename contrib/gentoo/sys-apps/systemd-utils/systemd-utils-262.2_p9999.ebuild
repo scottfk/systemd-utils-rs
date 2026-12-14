@@ -3,18 +3,19 @@
 # 20261120 - Created by Claude (claude.ai, Anthropic) - scottfk
 # 20261208 - Pin by masking sys-apps/systemd-utils::gentoo instead of a version - Claude - scottfk
 # 20261211 - Inherit rust-toolchain explicitly for rust_abi - Claude - scottfk
+# 20261214 - Follow sys-apps/systemd-utils-262.2 (systemd v262.2) - Claude - scottfk
 
-# sys-apps/systemd-utils 262 with every program and library replaced by
+# sys-apps/systemd-utils 262.2 with every program and library replaced by
 # systemd-utils-rs's (a strict-compatibility Rust port, built live from
 # git): udevadm (and udevd), systemd-hwdb, systemd-tmpfiles,
 # systemd-sysctl, the eight /usr/lib/udev helpers and libudev.so.1 for each
-# ABI.  Upstream's v262, configured and installed exactly as
-# sys-apps/systemd-utils-262 does it, supplies everything else: rules, hwdb
+# ABI.  Upstream's v262.2, configured and installed exactly as
+# sys-apps/systemd-utils-262.2 does it, supplies everything else: rules, hwdb
 # sources, man pages, the .link file, headers and pkg-config files.
 # libsystemd-shared is not installed: only the C programs linked it.
-# systemd-utils-rs ports v262 only; keep Gentoo's builds out with a
+# systemd-utils-rs ports v262.2 only; keep Gentoo's builds out with a
 # package.mask of sys-apps/systemd-utils::gentoo.  To go back to C, remove
-# that mask, then emerge -1 =sys-apps/systemd-utils-262 (or -K from a binary package).
+# that mask, then emerge -1 =sys-apps/systemd-utils-262.2 (or -K from a binary package).
 
 EAPI=8
 
@@ -25,7 +26,7 @@ QA_PKGCONFIG_VERSION=$(ver_cut 1)
 TMPFILES_OPTIONAL=1
 UDEV_OPTIONAL=1
 
-SYSTEMD_PV="262"
+SYSTEMD_PV="262.2"
 # systemd-utils-rs's Cargo.lock: update together.
 CRATES="libc@0.2.191"
 RUST_MIN_VER="1.88.0"
@@ -159,7 +160,7 @@ src_configure() {
 }
 
 multilib_src_configure() {
-	# As sys-apps/systemd-utils-262 with USE="acl kmod -boot
+	# As sys-apps/systemd-utils-262.2 with USE="acl kmod -boot
 	# -kernel-install -selinux -split-usr -sysusers -test -ukify".
 	local emesonargs=(
 		--auto-features=disabled

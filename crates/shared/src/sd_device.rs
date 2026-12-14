@@ -2434,7 +2434,6 @@ impl Device {
             }
             Ok(false) => {}
         }
-        self.st().sealed = true;
         Ok(())
     }
 
@@ -2467,6 +2466,7 @@ impl Device {
     /// `udev_device_new_from_environment()` that's the process environment.
     pub fn new_from_strv_split(strv: &[&[u8]], split: &mut dyn FnMut(usize, usize)) -> Result<Dev, i32> {
         let d = Device::new_aux();
+        d.seal();
         let (mut major, mut minor) = (None, None);
         for (i, kv) in strv.iter().enumerate() {
             let kv = crate::bytes::c_str_prefix(kv);
@@ -2482,6 +2482,7 @@ impl Device {
     /// `device_new_from_nulstr()`.
     pub fn new_from_nulstr(nulstr: &[u8]) -> Result<Dev, i32> {
         let d = Device::new_aux();
+        d.seal();
         let (mut major, mut minor) = (None, None);
         let mut i = 0;
         while i < nulstr.len() {
@@ -2642,7 +2643,7 @@ impl Device {
     /// `device_clone_with_db()`.
     pub fn clone_with_db(&self) -> Result<Dev, i32> {
         let dest = Device::new_aux();
-        dest.st().sealed = true;
+        dest.seal();
         let syspath = self.st().syspath.clone().ok_or(-libc::EINVAL)?;
         dest.set_syspath(syspath.bytes(), false)?;
         let props: Vec<(DStr, DStr)> = self.st().properties.v.clone();
