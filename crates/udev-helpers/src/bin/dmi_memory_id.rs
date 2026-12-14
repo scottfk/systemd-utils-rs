@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! `dmi_memory_id`: identify memory devices from DMI/SMBIOS data.  A port
-//! of systemd's `src/udev/dmi_memory_id/dmi_memory_id.c` (v262).
+//! of systemd's `src/udev/dmi_memory_id/dmi_memory_id.c` (v262.2).
 
 use shared::errno::{strerror, synthetic};
 use shared::log::{LOG_DEBUG, LOG_ERR};
@@ -46,6 +46,24 @@ fn qword(b: &[u8], o: usize) -> u64 {
 
 fn verify_checksum(buf: &[u8], len: usize) -> bool {
     buf[..len].iter().fold(0u8, |s, b| s.wrapping_add(*b)) == 0
+}
+
+/// `verify_checksum_offset()`: the length is the byte at `length_offset`.
+fn verify_checksum_offset(buf: &[u8], length_offset: usize, min_length: usize) -> bool {
+    let Some(&len) = buf.get(length_offset) else { return false };
+    let len = len as usize;
+    if len < min_length || len > buf.len() {
+        return false;
+    }
+    verify_checksum(buf, len)
+}
+
+/// `verify_checksum_fixed()`.
+fn verify_checksum_fixed(buf: &[u8], len: usize) -> bool {
+    if len > buf.len() {
+        return false;
+    }
+    verify_checksum(buf, len)
 }
 
 /// A structure: its formatted area is `data[..length]`, its strings follow.
@@ -515,14 +533,14 @@ fn run(argv: Vec<Vec<u8>>) -> i32 {
     let size = buf.len();
     if size >= 24 && buf.starts_with(b"_SM3_") {
         // smbios3_decode()
-        if buf[0x06] > 0x20 {
+        if !verify_checksum_offset(&buf, 0x06, 0x18) {
             return log_error_errno!(
                 synthetic(libc::EINVAL),
-                format!("Entry point length too large ({} bytes, expected 24).", buf[0x06])
+                format!(
+                    "Entry point length out of range or checksum is invalid ({} bytes, buffer size is {}).",
+                    buf[0x06], size
+                )
             );
-        }
-        if !verify_checksum(&buf, buf[0x06] as usize) {
-            return log_error_errno!(synthetic(libc::EINVAL), "Failed to verify checksum.");
         }
         let offset = qword(&buf, 0x10);
         if cfg!(target_pointer_width = "32") && !no_file_offset && offset >> 32 != 0 {
@@ -532,15 +550,9 @@ fn run(argv: Vec<Vec<u8>>) -> i32 {
     }
     if size >= 31 && buf.starts_with(b"_SM_") {
         // smbios_decode()
-        if buf[0x05] > 0x20 {
-            return log_error_errno!(
-                synthetic(libc::EINVAL),
-                format!("Entry point length too large ({} bytes, expected 31).", buf[0x05])
-            );
-        }
-        if !verify_checksum(&buf, buf[0x05] as usize)
+        if !verify_checksum_offset(&buf, 0x05, 0x1F)
             || &buf[0x10..0x15] != b"_DMI_"
-            || !verify_checksum(&buf[0x10..], 0x0F)
+            || !verify_checksum_fixed(&buf[0x10..], 0x0F)
         {
             return log_error_errno!(synthetic(libc::EINVAL), "Failed to verify checksum.");
         }
@@ -548,7 +560,7 @@ fn run(argv: Vec<Vec<u8>>) -> i32 {
     }
     if size >= 15 && buf.starts_with(b"_DMI_") {
         // legacy_decode()
-        if !verify_checksum(&buf, 0x0F) {
+        if !verify_checksum_fixed(&buf, 0x0F) {
             return log_error_errno!(synthetic(libc::EINVAL), "Failed to verify checksum.");
         }
         return dmi_table(dword(&buf, 0x08) as u64, word(&buf, 0x06) as u32, word(&buf, 0x0C), &devmem, no_file_offset);

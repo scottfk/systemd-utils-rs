@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-//! `libudev.so.1`: a port of systemd's `src/libudev` (v262), the C ABI on
+//! `libudev.so.1`: a port of systemd's `src/libudev` (v262.2), the C ABI on
 //! top of `shared::sd_device`, `shared::device_enumerator`,
 //! `shared::device_monitor` and `shared::hwdb`.
 //!
@@ -217,11 +217,14 @@ fn allow_listed_char_for_devnode(c: u8) -> bool {
 /// `udev_util_encode_string()` (`encode_devnode_name()`).
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn udev_util_encode_string(s: *const c_char, str_enc: *mut c_char, len: usize) -> c_int {
-    if s.is_null() || str_enc.is_null() {
+    if s.is_null() || str_enc.is_null() || len == 0 {
         return -libc::EINVAL;
     }
+    // Always leave room for the trailing NUL, so that the output is
+    // terminated even if it is truncated.
     // SAFETY: s is a C string; str_enc has room for len bytes, and only
-    // indices below len are written.
+    // indices below len are written (j < len holds at every write: each
+    // check leaves room for what is written plus the NUL).
     unsafe {
         let src = CStr::from_ptr(s).to_bytes_with_nul();
         let out = str_enc as *mut u8;
@@ -230,7 +233,8 @@ pub unsafe extern "C" fn udev_util_encode_string(s: *const c_char, str_enc: *mut
         while src[i] != 0 {
             let seqlen = shared::utf8::encoded_valid_unichar(&src[i..]).unwrap_or(0);
             if seqlen > 1 {
-                if len - j < seqlen {
+                if len - j <= seqlen {
+                    *out.add(j) = 0;
                     return -libc::EINVAL;
                 }
                 ptr::copy_nonoverlapping(src.as_ptr().add(i), out.add(j), seqlen);
@@ -238,22 +242,21 @@ pub unsafe extern "C" fn udev_util_encode_string(s: *const c_char, str_enc: *mut
                 i += seqlen - 1;
             } else if src[i] == b'\\' || !allow_listed_char_for_devnode(src[i]) {
                 if len - j < 5 {
+                    *out.add(j) = 0;
                     return -libc::EINVAL;
                 }
                 let hex = format!("\\x{:02x}\0", src[i]);
                 ptr::copy_nonoverlapping(hex.as_ptr(), out.add(j), 5);
                 j += 4;
             } else {
-                if len - j < 1 {
+                if len - j < 2 {
+                    *out.add(j) = 0;
                     return -libc::EINVAL;
                 }
                 *out.add(j) = src[i];
                 j += 1;
             }
             i += 1;
-        }
-        if len - j < 1 {
-            return -libc::EINVAL;
         }
         *out.add(j) = 0;
     }

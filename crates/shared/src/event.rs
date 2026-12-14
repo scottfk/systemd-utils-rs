@@ -438,6 +438,16 @@ impl<T> Event<T> {
         self.get(id).map(|s| s.enabled)
     }
 
+    /// `sd_event_source_get_pending()`: `-EDOM` for exit sources, which are
+    /// never pending.
+    pub fn get_pending(&self, id: Id) -> Result<bool, i32> {
+        let Some(s) = self.get(id) else { return Err(-libc::EINVAL) };
+        if s.kind == Kind::Exit {
+            return Err(-libc::EDOM);
+        }
+        Ok(s.pending)
+    }
+
     /// `sd_event_source_set_priority()`.
     pub fn set_priority(&mut self, id: Id, priority: i64) -> Result<(), i32> {
         let Some(s) = self.get_mut(id) else { return Err(-libc::ENOENT) };

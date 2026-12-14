@@ -6,7 +6,8 @@
 //! # The sandbox
 //!
 //! Each run gets a fresh directory `T` under `target/difftest/<case>/<impl>`
-//! and runs in new user and mount namespaces.  Ids are mapped with the
+//! (or `$SYSTEMD_DIFFTEST_DIR/<case>/<impl>`: socket paths below `T` must
+//! fit in `sun_path`, which a deep checkout overflows) and runs in new user and mount namespaces.  Ids are mapped with the
 //! setuid `newuidmap`/`newgidmap` helpers and the invoking user's
 //! subordinate ranges (`/etc/subuid`, `/etc/subgid`): namespace id 0 is the
 //! invoking user, and ids 1-65536 are the first subordinate ids.  So the
@@ -346,8 +347,9 @@ pub fn reference_build() -> PathBuf {
     dir.join("build")
 }
 
-fn difftest_dir() -> PathBuf {
-    let d = repo_dir().join("target/difftest");
+/// `target/difftest`, or `$SYSTEMD_DIFFTEST_DIR`.
+pub fn difftest_dir() -> PathBuf {
+    let d = std::env::var_os("SYSTEMD_DIFFTEST_DIR").map_or_else(|| repo_dir().join("target/difftest"), PathBuf::from);
     std::fs::create_dir_all(&d).unwrap();
     d
 }
@@ -485,6 +487,11 @@ impl NewRoot {
         // The repo (target/, the shim, and T at fixed_root()), the
         // reference build, and the binary's directory.
         let mut extra = vec![repo_dir(), reference_build()];
+        // $SYSTEMD_DIFFTEST_DIR (T and the shim) when it's outside the repo.
+        let difftest = difftest_dir().canonicalize().unwrap();
+        if !difftest.starts_with(repo_dir()) {
+            extra.push(difftest);
+        }
         if let Some(d) = bin.parent() {
             extra.push(d.canonicalize().unwrap());
         }

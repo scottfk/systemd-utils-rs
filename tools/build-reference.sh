@@ -3,12 +3,13 @@
 #
 # 20261115 - Created by Claude (claude.ai, Anthropic) - scottfk
 # 20261116 - Also link test-udev-rule-runner (tools/build-rule-runner.sh) - Claude - scottfk
+# 20261214 - Mirror sys-apps/systemd-utils-262.2 (tag v262.2, docdir) - Claude - scottfk
 #
 # Usage: tools/build-reference.sh [DIR]
 #
 # DIR defaults to ../systemd (next to this checkout), which is where the
 # tests will look (override with SYSTEMD_REFERENCE=/path/to/systemd).
-# Builds the way Gentoo's sys-apps/systemd-utils-262 does with hydra's
+# Builds the way Gentoo's sys-apps/systemd-utils-262.2 does with hydra's
 # USE="acl kmod sysctl tmpfiles udev" (-boot -kernel-install -selinux
 # -split-usr -sysusers -test -ukify) and abi_x86_32:
 #
@@ -19,7 +20,7 @@
 # hydra's make.conf values. Two deliberate differences, neither of which
 # changes a compiled file: man pages are off (they need the docbook
 # stylesheets and take minutes), and nothing is installed.
-# Gentoo applies no patches to 262 on glibc.
+# Gentoo applies no patches to 262.2 on glibc.
 
 set -euo pipefail
 
@@ -47,7 +48,7 @@ common=(
 	--prefix=/usr --sysconfdir=/etc --localstatedir=/var
 	--wrap-mode=nodownload -Db_pch=false -Dwerror=false -Dbuildtype=plain
 	--auto-features=disabled
-	-Ddocdir=share/doc/systemd-utils-262
+	-Ddocdir=share/doc/systemd-utils-262.2
 	-Dmode=release -Dlibc=glibc
 	-Dsplit-bin=false -Dtests=false -Dhwdb=true
 

@@ -600,6 +600,21 @@ fn cleaning() {
     cdn(junk(t("clean_lost_found", &["--clean"], "d @T@/w/d - - - 1d\n"))
         .dir("w/d/lost+found", 0o700)
         .touch("w/d/lost+found", OLD));
+    // A removal that fails (alice can't write root's "locked") makes the run
+    // fail even when other entries are looked at after it.  Before v262.2,
+    // each entry's statx() overwrote the error, so only the last entry
+    // looked at decided.
+    let mut fail = t("clean_failure_kept", &["--clean"], "d @T@/w/d - - - 1d\n")
+        .run_as(ALICE)
+        .dir_owned("w", 0o755, 1001, 1001)
+        .dir_owned("w/d", 0o755, 1001, 1001)
+        .dir("w/d/locked", 0o755)
+        .file("w/d/locked/old", b"", 0o644)
+        .touch("w/d/locked/old", OLD);
+    for n in ["a", "b", "c", "m", "x", "y", "z"] {
+        fail = fail.file_owned(&format!("w/d/{n}"), b"", 0o644, 1001, 1001).touch(&format!("w/d/{n}"), OLD);
+    }
+    cdn(fail.touch("w/d/locked", OLD).touch("w/d", OLD).time(FUTURE).meta());
 }
 
 #[test]

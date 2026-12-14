@@ -268,10 +268,6 @@ fn dir_cleanup(
         if dot_or_dot_dot(&name) {
             continue;
         }
-        // QUIRK: as in C, r takes the result of each entry's statx() (1 if
-        // all optional timestamps came back, else 0, or the error), so an
-        // error from an earlier entry is forgotten by the next one, and
-        // only the last entry decides what dir_cleanup() returns.
         const OPTIONAL: u32 = libc::STATX_ATIME | libc::STATX_MTIME | libc::STATX_CTIME | libc::STATX_BTIME;
         let res = xstatx_full(
             dfd,
@@ -281,10 +277,6 @@ fn dir_cleanup(
             OPTIONAL,
             libc::STATX_ATTR_MOUNT_ROOT as u64,
         );
-        r = match &res {
-            Ok(sx) => (sx.stx_mask & OPTIONAL == OPTIONAL) as i32,
-            Err(e) => *e,
-        };
         let sx = match res {
             Ok(sx) => sx,
             Err(e) if e == -libc::ENOENT => continue,
@@ -514,20 +506,14 @@ fn hardlinks_protected() -> bool {
     if cached >= 0 {
         return cached > 0;
     }
-    let value = match shared::sysctl_util::sysctl_read(b"fs/protected_hardlinks") {
+    let v = match shared::sysctl_util::sysctl_read_int(b"fs/protected_hardlinks") {
         Ok(v) => v,
         Err(r) => {
             log_debug_errno!(r, "Failed to read fs.protected_hardlinks sysctl, assuming disabled: ", strerror(r));
             return false;
         }
     };
-    let cached = match shared::parse::parse_boolean(&value) {
-        Ok(b) => b as i32,
-        Err(r) => {
-            log_debug_errno!(r, "Failed to parse fs.protected_hardlinks sysctl, assuming disabled: ", strerror(r));
-            r
-        }
-    };
+    let cached = (v > 0) as i32;
     HARDLINKS_PROTECTED.with(|c| c.set(cached));
     cached > 0
 }
@@ -2415,9 +2401,7 @@ fn clean_remove_item_instance_at(
 
 /// `clean_remove_item_instance()`.
 fn clean_remove_item_instance(_c: &Context, i: &Item, instance: &[u8], _cr: CreationMode) -> i32 {
-    if !i.age_set {
-        return 0;
-    }
+    debug_assert!(i.age_set);
     let (parent_fd, name, must_be_dir) = match item_instance_open_parent(i, instance) {
         Ok(x) => x,
         Err(r) => return r,
@@ -2456,6 +2440,7 @@ fn clean_item_instance_from_dir(
     sx: &libc::statx,
     mountpoint: bool,
 ) -> i32 {
+    debug_assert!(i.age_set);
     if !i.age_set {
         return 0;
     }
@@ -2505,9 +2490,7 @@ fn clean_item_instance(c: &Context, i: &Item, instance: &[u8], _cr: CreationMode
 
 /// `clean_recursive_remove_item_instance()`.
 fn clean_recursive_remove_item_instance(c: &Context, i: &Item, instance: &[u8], _cr: CreationMode) -> i32 {
-    if !i.age_set {
-        return 0;
-    }
+    debug_assert!(i.age_set);
     let (parent_fd, name, must_be_dir) = match item_instance_open_parent(i, instance) {
         Ok(x) => x,
         Err(r) => return r,
@@ -2550,6 +2533,9 @@ fn clean_recursive_remove_item_instance(c: &Context, i: &Item, instance: &[u8], 
 
 /// `clean_item()`.
 fn clean_item(c: &Context, i: &Item) -> i32 {
+    if !i.age_set {
+        return 0;
+    }
     log_debug!("Running clean action for entry ", [i.ty], " ", i.path);
     match i.ty {
         CREATE_DIRECTORY

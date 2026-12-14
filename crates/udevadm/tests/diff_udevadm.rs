@@ -26,7 +26,7 @@ fn source_dir() -> PathBuf {
 }
 
 fn fixture_dir() -> PathBuf {
-    repo_dir().join("target/difftest/.udev-fixture")
+    common::difftest_dir().join(".udev-fixture")
 }
 
 /// The fake sysfs, made once: `<fixture>/sys`.

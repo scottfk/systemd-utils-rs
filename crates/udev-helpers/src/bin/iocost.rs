@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 //! `iocost`: set up the iocost model and QoS solutions the hwdb knows for
-//! block devices.  A port of systemd's `src/udev/iocost/iocost.c` (v262).
+//! block devices.  A port of systemd's `src/udev/iocost/iocost.c` (v262.2).
 
 use std::cell::RefCell;
 

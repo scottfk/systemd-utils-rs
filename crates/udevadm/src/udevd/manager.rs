@@ -829,14 +829,22 @@ impl Manager {
             let _ = self.event_queue_start(ev);
             return 0;
         }
+        // Uevents not received yet will come soon: keep the queue file and
+        // the workers.  sd_event_source_get_pending() on a missing monitor
+        // source fails, which C takes as "pending" too.
+        if self.monitor_source.is_none_or(|id| ev.get_pending(id) != Ok(false)) {
+            return 0;
+        }
+        // Change uevents being synthesized may come soon as well.
+        if !self.synthesize_change_children.is_empty() {
+            return 0;
+        }
         self.unlink_queue_file();
         self.reset_kill_workers_timer(ev);
         if !self.workers.is_empty() {
             return 0;
         }
-        if let Some(cg) = &self.workers_cgroup
-            && self.synthesize_change_children.is_empty()
-        {
+        if let Some(cg) = &self.workers_cgroup {
             // cg_kill_kernel_sigkill(); the cg_kill() fallback for kernels
             // without cgroup.kill is not ported.
             let p = shared::path::path_join(&[b"/sys/fs/cgroup", cg, b"cgroup.kill"]);

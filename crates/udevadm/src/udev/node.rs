@@ -375,19 +375,18 @@ fn link_update(dev: &Device, slink: &[u8], add: bool) -> Result<(), i32> {
         ));
     }
     if !add {
-        let target = match sys::readlink(slink) {
-            Ok(t) => t,
+        // On 'remove' especially, the device ID node_get_current() finds may
+        // not be reliable (device nodes and numbers get reused), so follow
+        // the devlink: update it if it points to our node, keep it if it
+        // points to another device's node.
+        let (target, st) = match shared::chase::chase_and_stat(slink, None, 0, true) {
+            Ok((t, st)) => (t.expect("chase_and_stat() with want_path"), st),
             Err(r) => {
                 if r != -libc::ENOENT {
-                    log_device_debug_errno!(
-                        dev,
-                        r,
-                        "Failed to read symbolic link '",
-                        slink,
-                        "', ignoring: ",
-                        strerror(r)
-                    );
+                    log_device_debug_errno!(dev, r, "Failed to chase and stat '", slink, "', ignoring: ", strerror(r));
                 }
+                // The devlink or its target device does not exist: find the
+                // most suitable owner, and create or update the devlink.
                 return link_search_and_update(dev, slink, dirfd, add);
             }
         };
@@ -409,15 +408,6 @@ fn link_update(dev: &Device, slink: &[u8], add: bool) -> Result<(), i32> {
             );
             return link_search_and_update(dev, slink, dirfd, add);
         }
-        let st = match sys::lstat(&target) {
-            Ok(st) => st,
-            Err(r) => {
-                if r != -libc::ENOENT {
-                    log_device_debug_errno!(dev, r, "Failed to stat '", &target, "', ignoring: ", strerror(r));
-                }
-                return link_search_and_update(dev, slink, dirfd, add);
-            }
-        };
         let fmt = st.st_mode & libc::S_IFMT;
         if fmt != libc::S_IFBLK && fmt != libc::S_IFCHR {
             log_device_debug!(

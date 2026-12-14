@@ -6,7 +6,7 @@
 use crate::locale::{Glyph, glyph};
 use crate::string::ellipsize;
 use crate::terminal::{ansi, colors_enabled, columns, isatty_safe, underline_enabled};
-use crate::utf8::{console_width, encoded_to_unichar, skip_len, unichar_iswide};
+use crate::utf8::{char_console_width, console_width, skip_len};
 
 const DEFAULT_WEIGHT: u64 = 100;
 
@@ -449,15 +449,17 @@ fn align_string(s: &[u8], new_length: usize, percent: u32) -> Vec<u8> {
     let mut w = 0usize;
     let mut p = 0usize;
     while p < s.len() {
-        match encoded_to_unichar(&s[p..]) {
+        // An invalid sequence counts as one cell, its continuation bytes
+        // included.
+        match char_console_width(&s[p..]) {
             Err(_) => {
-                p += 1;
+                p += skip_len(s[p]);
                 w += 1;
                 continue;
             }
-            Ok((c, _)) => {
+            Ok(n) => {
                 p += skip_len(s[p]);
-                w += if unichar_iswide(c) { 2 } else { 1 };
+                w += n;
             }
         }
     }
@@ -470,4 +472,17 @@ fn align_string(s: &[u8], new_length: usize, percent: u32) -> Vec<u8> {
     out.extend_from_slice(s);
     out.resize(out.len() + space - lspace, b' ');
     out
+}
+
+#[cfg(test)]
+mod align_tests {
+    use super::align_string;
+
+    #[test]
+    fn invalid_sequence_is_one_cell() {
+        // utf8_next_char() skips the whole (truncated) 3-byte sequence,
+        // "b" included, and counts it as one cell.
+        assert_eq!(align_string(b"\xe4\xb8b", 4, 0), b"\xe4\xb8b   ".to_vec());
+        assert_eq!(align_string("中".as_bytes(), 4, 50), " 中 ".as_bytes().to_vec());
+    }
 }

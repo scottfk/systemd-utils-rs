@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! `scsi_id`: identify SCSI devices by their INQUIRY data and VPD pages.
 //! A port of systemd's `src/udev/scsi_id/scsi_id.c` and `scsi_serial.c`
-//! (v262).
+//! (v262.2).
 
 use std::cell::RefCell;
 

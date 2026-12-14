@@ -33,12 +33,18 @@ use crate::udev::rules::Rules;
 use config::Configs;
 
 /// `EVENT_PRIORITY_*`.
-pub const EVENT_PRIORITY_SIGTERM: i64 = SD_EVENT_PRIORITY_NORMAL - 6;
-pub const EVENT_PRIORITY_DEVICE_MONITOR: i64 = SD_EVENT_PRIORITY_NORMAL - 5;
-pub const EVENT_PRIORITY_INOTIFY_WATCH: i64 = SD_EVENT_PRIORITY_NORMAL - 4;
-pub const EVENT_PRIORITY_WORKER_NOTIFY: i64 = SD_EVENT_PRIORITY_NORMAL - 3;
-pub const EVENT_PRIORITY_WORKER_EXIT: i64 = SD_EVENT_PRIORITY_NORMAL - 2;
-pub const EVENT_PRIORITY_WORKER_TIMER: i64 = SD_EVENT_PRIORITY_NORMAL - 1;
+pub const EVENT_PRIORITY_SIGTERM: i64 = SD_EVENT_PRIORITY_NORMAL - 7;
+pub const EVENT_PRIORITY_INOTIFY_WATCH: i64 = SD_EVENT_PRIORITY_NORMAL - 6;
+pub const EVENT_PRIORITY_WORKER_NOTIFY: i64 = SD_EVENT_PRIORITY_NORMAL - 5;
+pub const EVENT_PRIORITY_WORKER_EXIT: i64 = SD_EVENT_PRIORITY_NORMAL - 4;
+pub const EVENT_PRIORITY_WORKER_TIMER: i64 = SD_EVENT_PRIORITY_NORMAL - 3;
+/// Above the device monitor, so a flood of uevents can't starve
+/// `event_queue_start()`, but below the worker sources, so worker
+/// completions are seen first.
+pub const EVENT_PRIORITY_POST: i64 = SD_EVENT_PRIORITY_NORMAL - 2;
+/// Below the worker and post sources: otherwise a flood of uevents delays
+/// the workers' SIGCHLD events and notifications.
+pub const EVENT_PRIORITY_DEVICE_MONITOR: i64 = SD_EVENT_PRIORITY_NORMAL - 1;
 pub const EVENT_PRIORITY_SIGHUP: i64 = SD_EVENT_PRIORITY_NORMAL + 1;
 pub const EVENT_PRIORITY_VARLINK: i64 = SD_EVENT_PRIORITY_NORMAL + 2;
 pub const EVENT_PRIORITY_REQUEUE_EVENT: i64 = SD_EVENT_PRIORITY_NORMAL + 3;
@@ -299,8 +305,12 @@ fn setup_event(ev: &mut Ev) -> Result<(), i32> {
             .map_err(|r| log_error_errno!(r, "Failed to create SIG", name, " event source: ", strerror(r)))?;
         ev.set_description(id, desc);
     }
-    ev.add_post(Box::new(|m: &mut Manager, ev: &mut Ev, _id, _f| m.on_post(ev)))
+    let id = ev
+        .add_post(Box::new(|m: &mut Manager, ev: &mut Ev, _id, _f| m.on_post(ev)))
         .map_err(|r| log_error_errno!(r, "Failed to create post event source: ", strerror(r)))?;
+    ev.set_priority(id, EVENT_PRIORITY_POST)
+        .map_err(|r| log_error_errno!(r, "Failed to set priority to post event source: ", strerror(r)))?;
+    ev.set_description(id, b"post-event-source");
     if let Err(r) = add_memory_pressure(ev) {
         let quiet =
             shared::errno::is_neg_not_supported(r) || shared::errno::is_neg_privilege(r) || r == -libc::EHOSTDOWN;

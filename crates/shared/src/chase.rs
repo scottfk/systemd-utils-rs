@@ -102,6 +102,14 @@ fn statx_mount_same(a: &Statx, b: &Statx) -> Result<bool, i32> {
     }
 }
 
+/// `chase_statx_is_root()`.
+fn chase_statx_is_root(stx: &Statx, root_stx: &Statx) -> Result<bool, i32> {
+    if !statx_inode_same(stx, root_stx) {
+        return Ok(false);
+    }
+    statx_mount_same(stx, root_stx)
+}
+
 /// `statx_unsafe_transition()`.
 fn statx_unsafe_transition(a: &Statx, b: &Statx) -> bool {
     a.uid != 0 && a.uid != b.uid
@@ -383,8 +391,8 @@ pub fn chaseat(
         if first == b".." {
             if let Some(root_stx) = &root_stx {
                 let mut is_root = root_fd == dir_fd && empty_or_root(done.as_deref());
-                if !is_root && statx_inode_same(&stx, root_stx) {
-                    is_root = statx_mount_same(&stx, root_stx)?;
+                if !is_root {
+                    is_root = chase_statx_is_root(&stx, root_stx)?;
                 }
                 if is_root {
                     continue;
@@ -419,6 +427,18 @@ pub fn chaseat(
                 return Err(log_unsafe_transition(fd.raw(), fd_parent.raw(), path, flags));
             }
             if flags & CHASE_PARENT != 0 && todo_rest.is_empty() {
+                // With CHASE_PARENT, the returned fd refers to the result
+                // itself if the result is "." or "/", which fd_parent
+                // already is; the root directory is its own parent.
+                let mut stay = empty_or_root(done.as_deref());
+                if !stay && let Some(root_stx) = &root_stx {
+                    stay = chase_statx_is_root(&stx_parent, root_stx)?;
+                }
+                if stay {
+                    stx = stx_parent;
+                    fd = fd_parent;
+                    break;
+                }
                 let fd_gp = OwnedFd::new(sys::openat(
                     fd_parent.raw(),
                     b"..",
@@ -617,6 +637,26 @@ pub fn chase(path: &[u8], root: Option<&[u8]>, flags: u32, want_path: bool, want
     Ok(c)
 }
 
+/// `chase_and_stat(path, root, flags, ret_path, ret_stat)`: the stat and,
+/// with `want_path`, the resolved path.
+pub fn chase_and_stat(
+    path: &[u8],
+    root: Option<&[u8]>,
+    flags: u32,
+    want_path: bool,
+) -> Result<(Option<Vec<u8>>, sys::Stat), i32> {
+    debug_assert!(flags & (CHASE_NONEXISTENT | CHASE_STEP) == 0);
+    let must_be_any = CHASE_MUST_BE_DIRECTORY | CHASE_MUST_BE_REGULAR | CHASE_MUST_BE_SOCKET;
+    if empty_or_root(root) && !want_path && flags & (CHASE_NO_SHORTCUT_MASK | must_be_any) == 0 {
+        let at = if flags & CHASE_NOFOLLOW != 0 { libc::AT_SYMLINK_NOFOLLOW } else { 0 };
+        return Ok((None, sys::fstatat(AT_FDCWD, path, at)?));
+    }
+    let c = chase(path, root, flags, want_path, true)?;
+    let fd = c.fd.expect("chase() returns an fd for an existing path");
+    let st = sys::fstat(fd.raw())?;
+    Ok((c.path, st))
+}
+
 /// `chaseat_prefix_root(path, root)`.
 pub fn chaseat_prefix_root(path: &[u8], root: Option<&[u8]>) -> Result<Vec<u8>, i32> {
     if path_is_absolute(path) {
@@ -652,4 +692,27 @@ pub fn chase_and_opendirat(
     let fd =
         sys::openat(pfd.raw(), b".", libc::O_NONBLOCK | libc::O_DIRECTORY | libc::O_CLOEXEC | libc::O_NOFOLLOW, 0)?;
     Ok((c.path, sys::Dir::from_fd(fd)?))
+}
+
+#[cfg(test)]
+mod parent_tests {
+    use super::*;
+    use std::os::unix::ffi::OsStrExt;
+
+    #[test]
+    fn parent_of_dotdot_at_root_is_root() {
+        let base = std::env::temp_dir().join(format!("chase-parent-{}", std::process::id()));
+        std::fs::create_dir_all(base.join("root/a")).unwrap();
+        let root = OwnedFd::new(
+            sys::open(base.join("root").as_os_str().as_bytes(), libc::O_PATH | libc::O_DIRECTORY | libc::O_CLOEXEC, 0)
+                .unwrap(),
+        );
+        let root_stx = sys::statx_fd(root.raw()).unwrap();
+        // "a/.." is the root; with CHASE_PARENT, the root is its own parent
+        // (before v262.2 this went to the directory above the root).
+        let c = chaseat(root.raw(), root.raw(), b"a/..", CHASE_PARENT, false, true).unwrap();
+        let stx = sys::statx_fd(c.fd.unwrap().raw()).unwrap();
+        assert!(statx_inode_same(&stx, &root_stx));
+        let _ = std::fs::remove_dir_all(&base);
+    }
 }

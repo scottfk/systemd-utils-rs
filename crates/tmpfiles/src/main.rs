@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 //! `systemd-tmpfiles`: create, delete, and clean up files and directories.
-//! A port of systemd's `src/tmpfiles/tmpfiles.c` (v262).
+//! A port of systemd's `src/tmpfiles/tmpfiles.c` (v262.2).
 
 mod fcaps;
 mod item;

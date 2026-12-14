@@ -23,7 +23,7 @@ struct Setup {
 }
 
 fn build_dir() -> PathBuf {
-    let d = repo_dir().join("target/difftest/libudev-bin");
+    let d = difftest_dir().join("libudev-bin");
     std::fs::create_dir_all(&d).unwrap();
     d
 }
@@ -1098,6 +1098,17 @@ fn misc() {
             "encode",
             "#+-.:=@_",
             "64",
+        ],
+    ));
+    // Since v262.2 the output always leaves room for the NUL and is
+    // terminated where it was cut: the boundaries of each kind of character.
+    both(case(
+        "encode-truncated",
+        &[
+            "encode", "ab", "1", "encode", "ab", "2", "encode", "ab", "3", "encode", "x y", "5", "encode", "x y", "6",
+            "encode", "x y", "7", "encode", "\\", "4", "encode", "\\", "5", "encode", "😀", "4", "encode", "😀", "5",
+            "encode", "a😀b", "5", "encode", "a😀b", "6", "encode", "a😀b", "7", "encode", "é€", "5", "encode", "é€",
+            "6",
         ],
     ));
     both(case(
