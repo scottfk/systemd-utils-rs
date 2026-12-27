@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! `cdrom_id`: optical drive and media information prober.  A port of
-//! systemd's `src/udev/cdrom_id/cdrom_id.c` (v262).
+//! systemd's `src/udev/cdrom_id/cdrom_id.c` (v262.2).
 
 use shared::errno::{strerror, synthetic};
 use shared::options::{Command, Opt, OptionParser, common};

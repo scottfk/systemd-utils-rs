@@ -1,6 +1,6 @@
 # Upstream quirks, kept on purpose
 
-systemd-utils-rs reproduces systemd-utils **262**, as Gentoo builds it, exactly,
+systemd-utils-rs reproduces systemd-utils **262.2**, as Gentoo builds it, exactly,
 including behavior that looks like a bug. Each item here is marked `QUIRK` in the source.
 Fixing one is a deliberate, separate change (ideally upstream as well), not something to
 slip into the port.
@@ -19,7 +19,6 @@ it's surprising and user-visible; **low** means it's cosmetic or hard to hit.
 
 | Severity | Quirk |
 |---|---|
-| low | While cleaning a directory (`dir_cleanup()`), the result is overwritten by every entry's `statx()`, so a failure to remove an earlier entry (logged as a warning) only makes the run fail if it happens on the last entry looked at. |
 | low | `btrfs_subvol_get_parent()` (used by `q` and `Q` lines when quotas are on) doesn't advance its search between rounds, so a tree search that returns items but no match would repeat forever. The kernel always returns the backref it looks for, so it doesn't happen in practice. |
 
 ## systemd-hwdb

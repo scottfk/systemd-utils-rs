@@ -5,12 +5,12 @@
 		<email>scottfk@gmail.com</email>
 	</maintainer>
 	<longdescription>
-		sys-apps/systemd-utils 262 with every program and library replaced
+		sys-apps/systemd-utils 262.2 with every program and library replaced
 		by systemd-utils-rs, a strict-compatibility Rust port: udevadm and
 		udevd, systemd-hwdb, systemd-tmpfiles, systemd-sysctl, the udev
 		helpers and libudev for each ABI.  Rules, hwdb sources, man pages,
-		headers and pkg-config files are upstream v262's, installed as
-		sys-apps/systemd-utils-262 installs them.
+		headers and pkg-config files are upstream v262.2's, installed as
+		sys-apps/systemd-utils-262.2 installs them.
 	</longdescription>
 	<use>
 		<flag name="sysctl">Install the systemd-sysctl utility</flag>

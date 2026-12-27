@@ -206,14 +206,24 @@ pub fn unichar_console_width(c: u32) -> usize {
     if unichar_iswide(c) { 2 } else { 1 }
 }
 
+/// `utf8_char_console_width()`: the width of the character at the start
+/// of `s`, validated as `utf8_is_valid()` does (no overlong forms,
+/// surrogates, noncharacters or 5 and 6 byte forms).
+pub fn char_console_width(s: &[u8]) -> Result<usize, i32> {
+    let r = encoded_valid_unichar(s).ok_or(-libc::EINVAL)?;
+    let (c, n) = encoded_to_unichar(s)?;
+    debug_assert_eq!(n, r);
+    Ok(unichar_console_width(c))
+}
+
 /// `utf8_console_width()`: `usize::MAX` on invalid UTF-8.
 pub fn console_width(s: &[u8]) -> usize {
     let s = crate::bytes::c_str_prefix(s);
     let mut n = 0usize;
     let mut i = 0usize;
     while i < s.len() {
-        match encoded_to_unichar(&s[i..]) {
-            Ok((c, _)) => n += unichar_console_width(c),
+        match char_console_width(&s[i..]) {
+            Ok(w) => n += w,
             Err(_) => return usize::MAX,
         }
         i += skip_len(s[i]);
@@ -239,4 +249,23 @@ pub fn escape_invalid(s: &[u8]) -> Vec<u8> {
         }
     }
     out
+}
+
+#[cfg(test)]
+mod console_width_tests {
+    use super::*;
+
+    #[test]
+    fn validated_like_utf8_is_valid() {
+        assert_eq!(char_console_width(b"a"), Ok(1));
+        assert_eq!(char_console_width(b"\t"), Ok(8));
+        assert_eq!(char_console_width("中".as_bytes()), Ok(2));
+        // Since v262.2: overlong forms, surrogates and noncharacters are
+        // invalid, as utf8_is_valid() has them.
+        assert_eq!(char_console_width(b"\xc0\x80"), Err(-libc::EINVAL));
+        assert_eq!(char_console_width(b"\xed\xa0\x80"), Err(-libc::EINVAL));
+        assert_eq!(char_console_width(b"\xef\xbf\xbe"), Err(-libc::EINVAL));
+        assert_eq!(console_width("a中\tb".as_bytes()), 12);
+        assert_eq!(console_width(b"a\xc0\x80"), usize::MAX);
+    }
 }

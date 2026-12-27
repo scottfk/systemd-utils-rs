@@ -58,6 +58,16 @@ pub fn sysctl_read(property: &[u8]) -> Result<Vec<u8>, i32> {
     Ok(delete_trailing_chars(&v, Some(NEWLINE)).to_vec())
 }
 
+/// `sysctl_read_int()`.
+pub fn sysctl_read_int(property: &[u8]) -> Result<i32, i32> {
+    crate::parse::safe_atoi(&sysctl_read(property)?)
+}
+
+/// `sysctl_read_unsigned()`.
+pub fn sysctl_read_unsigned(property: &[u8]) -> Result<u32, i32> {
+    crate::parse::safe_atou(&sysctl_read(property)?)
+}
+
 /// `sysctl_write_verify(property, value)`.
 pub fn sysctl_write_verify(property: &[u8], value: &[u8]) -> Result<(), i32> {
     let original = sysctl_read(property).ok();

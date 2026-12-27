@@ -122,22 +122,11 @@ pub fn safe_fork_full(name: &str, stdio: Option<[i32; 3]>, except: &[i32], flags
 
 /// `read_nr_open()`.
 fn read_nr_open() -> u64 {
-    match crate::fileio::read_one_line_file(b"/proc/sys/fs/nr_open") {
+    match crate::sysctl_util::sysctl_read_unsigned(b"fs/nr_open") {
         Err(r) => {
-            crate::log_debug_errno!(r, "Failed to read /proc/sys/fs/nr_open, ignoring: ", strerror(r));
+            crate::log_debug_errno!(r, "Failed to read fs.nr_open sysctl, ignoring: ", strerror(r));
         }
-        Ok(v) => match crate::parse::safe_atou(&v) {
-            Ok(n) => return n as u64,
-            Err(r) => {
-                crate::log_debug_errno!(
-                    r,
-                    "Failed to parse /proc/sys/fs/nr_open value '",
-                    v,
-                    "', ignoring: ",
-                    strerror(r)
-                );
-            }
-        },
+        Ok(n) => return n as u64,
     }
     1024 * 1024
 }

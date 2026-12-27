@@ -77,20 +77,15 @@ pub fn cap_last_cap() -> i32 {
     if c != i32::MAX {
         return c;
     }
-    match crate::fileio::read_one_line_file(b"/proc/sys/kernel/cap_last_cap") {
+    match crate::sysctl_util::sysctl_read_int(b"kernel/cap_last_cap") {
         Err(r) => {
-            log_debug_errno!(r, "Failed to read /proc/sys/kernel/cap_last_cap, ignoring: ", strerror(r));
+            log_debug_errno!(r, "Failed to read kernel.cap_last_cap sysctl, ignoring: ", strerror(r));
         }
-        Ok(content) => match crate::parse::safe_atoi(&content) {
-            Err(r) => {
-                log_debug_errno!(r, "Failed to parse /proc/sys/kernel/cap_last_cap, ignoring: ", strerror(r));
-            }
-            Ok(c) => {
-                let c = c.min(CAP_LIMIT);
-                SAVED_LAST_CAP.store(c, Ordering::Relaxed);
-                return c;
-            }
-        },
+        Ok(c) => {
+            let c = c.min(CAP_LIMIT);
+            SAVED_LAST_CAP.store(c, Ordering::Relaxed);
+            return c;
+        }
     }
     // Fall back to probing with prctl(PR_CAPBSET_READ).
     let mut p = CAP_LAST_CAP.min(CAP_LIMIT);

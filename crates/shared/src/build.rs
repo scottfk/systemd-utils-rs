@@ -5,11 +5,11 @@ use crate::terminal::{ansi, colors_enabled};
 
 pub const PROJECT_VERSION: u32 = 262;
 pub const PROJECT_VERSION_STR: &str = "262";
-pub const PROJECT_VERSION_FULL: &str = "262";
+pub const PROJECT_VERSION_FULL: &str = "262.2";
 /// `GIT_VERSION`.
-pub const GIT_VERSION: &str = "262";
+pub const GIT_VERSION: &str = "262.2";
 
-/// `systemd_features` for Gentoo's systemd-utils-262 with USE="acl kmod sysctl tmpfiles udev".
+/// `systemd_features` for Gentoo's systemd-utils-262.2 with USE="acl kmod sysctl tmpfiles udev".
 pub const SYSTEMD_FEATURES: &str = "-PAM -AUDIT -SELINUX -APPARMOR -IMA -IPE -SMACK -SECCOMP -GNUTLS -OPENSSL +ACL +BLKID -CURL -ELFUTILS -FIDO2 -IDN2 +KMOD -LIBCRYPTSETUP -LIBCRYPTSETUP_PLUGINS -LIBFDISK -PCRE2 -PWQUALITY -P11KIT -QRENCODE -TPM2 -BZIP2 -LZ4 -XZ -ZLIB -ZSTD -BPF_FRAMEWORK -BTF -XKBCOMMON -UTMP -LIBARCHIVE";
 
 /// `systemd_features_with_color()`.

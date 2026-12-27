@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! `udevadm`: a port of systemd's `src/udev/udevadm*.c` (v262), with the
+//! `udevadm`: a port of systemd's `src/udev/udevadm*.c` (v262.2), with the
 //! rules engine in [`udev`].
 
 use std::sync::atomic::{AtomicU32, Ordering};

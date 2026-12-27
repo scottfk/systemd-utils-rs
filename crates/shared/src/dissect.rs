@@ -80,7 +80,13 @@ pub fn image_filter_parse(s: &[u8]) -> Result<Option<ImageFilter>, i32> {
 /// `image_filter_test()`.
 fn image_filter_test(filter: Option<&ImageFilter>, d: Option<Designator>, label: Option<&[u8]>) -> bool {
     let Some(d) = d else { return true };
-    let Some(p) = filter.and_then(|f| f.pattern[d.index()].as_ref()) else { return true };
+    let Some(filter) = filter else { return true };
+    // A verity partition without a filter of its own takes its data
+    // partition's (image_filter=usr=... constrains usr-verity too).
+    let pattern = filter.pattern[d.index()]
+        .as_ref()
+        .or_else(|| d.verity_to_data().and_then(|data| filter.pattern[data.index()].as_ref()));
+    let Some(p) = pattern else { return true };
     sys::fnmatch(p, label.unwrap_or(b""), libc::FNM_NOESCAPE) == 0
 }
 

@@ -145,6 +145,57 @@ fn dmi_memory_id_dumps() {
     cd("dmi_memory_id", h("dmi_short", &["-F", "@T@/e"]).file("e", b"_SM3_\x00\x01", 0o644));
     cd("dmi_memory_id", h("dmi_garbage", &["-F", "@T@/e"]).file("e", &[0x5a; 4096], 0o644));
     cd("dmi_memory_id", h("dmi_dir", &["-F", "/"]));
+    // Entry points with valid checksums but lengths v262.2 checks against
+    // the minimum and the bytes read.
+    for (name, buf) in [
+        ("dmi_sm3_short_len", sm3_entry(0x10, 24)),
+        ("dmi_sm3_len_beyond", sm3_entry(0x20, 24)),
+        ("dmi_sm3_min_len", sm3_entry(0x18, 24)),
+        ("dmi_sm3_max_len", sm3_entry(0x20, 0x20)),
+        ("dmi_sm_short_len", sm_entry(0x1e, 31)),
+        ("dmi_sm_min_len", sm_entry(0x1f, 31)),
+        ("dmi_sm_len_beyond", sm_entry(0x20, 31)),
+        ("dmi_legacy", legacy_entry()),
+    ] {
+        cd("dmi_memory_id", h(name, &["-F", "@T@/e"]).file("e", &buf, 0o644));
+    }
     // The sandbox's own /sys/firmware/dmi (EACCES for nobody, or data).
     cd("dmi_memory_id", h("dmi_live", &[]).run_as(common::ALICE));
+}
+
+/// Sets `buf[at]` so that the bytes of `buf[range]` add up to 0 (mod 256).
+fn fix_checksum(buf: &mut [u8], range: std::ops::Range<usize>, at: usize) {
+    buf[at] = 0;
+    let sum = buf[range].iter().fold(0u8, |s, b| s.wrapping_add(*b));
+    buf[at] = 0u8.wrapping_sub(sum);
+}
+
+/// An SMBIOS 3 entry point of `total` bytes whose length byte is `len`.
+fn sm3_entry(len: u8, total: usize) -> Vec<u8> {
+    let mut buf = vec![0u8; total];
+    buf[..5].copy_from_slice(b"_SM3_");
+    buf[0x06] = len;
+    buf[0x07] = 3;
+    fix_checksum(&mut buf, 0..(len as usize).min(total), 0x05);
+    buf
+}
+
+/// A 32-bit SMBIOS entry point of `total` bytes whose length byte is `len`.
+fn sm_entry(len: u8, total: usize) -> Vec<u8> {
+    let mut buf = vec![0u8; total];
+    buf[..4].copy_from_slice(b"_SM_");
+    buf[0x05] = len;
+    buf[0x06] = 2;
+    buf[0x10..0x15].copy_from_slice(b"_DMI_");
+    fix_checksum(&mut buf, 0x10..0x1f, 0x15);
+    fix_checksum(&mut buf, 0..(len as usize).min(total), 0x04);
+    buf
+}
+
+/// A legacy DMI entry point.
+fn legacy_entry() -> Vec<u8> {
+    let mut buf = vec![0u8; 16];
+    buf[..5].copy_from_slice(b"_DMI_");
+    fix_checksum(&mut buf, 0..0x0f, 0x05);
+    buf
 }

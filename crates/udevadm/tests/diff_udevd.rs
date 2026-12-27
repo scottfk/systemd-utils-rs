@@ -24,7 +24,7 @@ use std::path::PathBuf;
 use std::process::Command;
 use std::sync::OnceLock;
 
-use common::{reference_build, repo_dir};
+use common::reference_build;
 
 fn c_udevadm() -> PathBuf {
     reference_build().join("udevadm")
@@ -35,7 +35,7 @@ fn rust_udevadm() -> PathBuf {
 }
 
 fn work_dir() -> PathBuf {
-    let d = repo_dir().join("target/difftest/udevd");
+    let d = common::difftest_dir().join("udevd");
     std::fs::create_dir_all(&d).unwrap();
     d
 }
@@ -201,10 +201,24 @@ fn normalize(raw: &str) -> String {
         // separate stream (key pid+1<<63) keeps each order deterministic.
         let varlink =
             text.starts_with("varlink") || text.starts_with("Received io.systemd") || text.starts_with("Serializ");
-        let key = if varlink && roles.get(&pid).is_some_and(|r| r == "manager") { pid | 1 << 63 } else { pid };
+        // Since v262.2 the device monitor has a lower priority than the
+        // workers and the post handler, so when a uevent is received relative
+        // to a worker finishing (and the next event starting) depends on
+        // timing, in C as well: the queued uevents are a stream of their own
+        // (key pid+1<<62), in their order.
+        let queued = text.contains(": Device is queued (");
+        let manager = roles.get(&pid).is_some_and(|r| r == "manager");
+        let key = if varlink && manager {
+            pid | 1 << 63
+        } else if queued && manager {
+            pid | 1 << 62
+        } else {
+            pid
+        };
         if key != pid && !order.contains(&key) {
             order.push(key);
-            roles.insert(key, "manager (varlink)".to_string());
+            let role = if varlink { "manager (varlink)" } else { "manager (queued)" };
+            roles.insert(key, role.to_string());
         }
         streams.entry(key).or_default().push(text.to_string());
     }

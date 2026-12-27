@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 //! `fido_id`: identify FIDO CTAP1 ("U2F")/CTAP2 security tokens by the
 //! usage their HID report descriptor declares.  A port of systemd's
-//! `src/udev/fido_id/fido_id.c` and `fido_id_desc.c` (v262).
+//! `src/udev/fido_id/fido_id.c` and `fido_id_desc.c` (v262.2).
 
 use std::os::unix::ffi::OsStringExt;
 

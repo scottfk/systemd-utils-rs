@@ -4,7 +4,7 @@ A drop-in port/reimplementation of Gentoo's systemd-utils (udev, libudev, hwdb, 
 
 ## Goals
 
-- **Drop-in compatible with systemd-utils 262** (Gentoo's `sys-apps/systemd-utils`,
+- **Drop-in compatible with systemd-utils 262.2** (Gentoo's `sys-apps/systemd-utils`,
   the pieces of systemd that OpenRC systems use), built with USE="acl kmod sysctl
   tmpfiles udev" and `abi_x86_32`:
   - the same programs, options, messages and exit statuses;
@@ -129,10 +129,26 @@ installed over C 262 (with `abi_x86_32`, as on hydra):
   partition-table reread results, and the same udev database apart from
   hash order.
 
-The reference is upstream's tag `v262` (its sources are the same as the release
+Gentoo updates: the port follows the `sys-apps/systemd-utils` ebuild named in
+[tools/GENTOO_EBUILD](tools/GENTOO_EBUILD), now `sys-apps/systemd-utils-262.2`
+(branch `gentoo-262.2`, from 262).  Upstream's v262.2 changed, in the
+port's scope: tmpfiles' directory cleaning (a failed removal now always
+fails the run, which fixes one of the [quirks](QUIRKS.md); items without an
+age are skipped before the debug message), `fs.protected_hardlinks` read
+as a number, `encode_devnode_name()` (always terminated, also when
+truncated), udev's devlink update on `remove` (the link is resolved with
+`chase_and_stat()`), udevd's event priorities and its post handler (the
+queue file and idle workers stay while uevents are still pending),
+`dmi_memory_id`'s entry point checks, the dissect_image builtin's image
+filter for verity partitions, `chase()` with `CHASE_PARENT` at the root,
+the stricter UTF-8 validation of the width helpers (`--help` and tables),
+and the version string (`systemd 262 (262.2)`).  The ebuild is now
+`systemd-utils-262.2_p9999`.
+
+The reference is upstream's tag `v262.2` (its sources are the same as the release
 tarball's), built as Gentoo builds it ([tools/build-reference.sh](tools/build-reference.sh)):
 
-- Gentoo applies no patches to 262 on glibc;
+- Gentoo applies no patches to 262.2 on glibc;
 - the ebuild's meson options, `buildtype=plain`, and hydra's CFLAGS/LDFLAGS;
 - `../systemd/build` is the x86_64 build, and `../systemd/build32` the x86 build of
   `libudev.so.1` only, as the multilib eclass does it.
@@ -149,16 +165,19 @@ ebuild in a local repository (here `localrepo`):
 
 ```sh
 cp -r contrib/gentoo/sys-apps/systemd-utils /var/db/repos/localrepo/sys-apps/
-echo '=sys-apps/systemd-utils-262_p9999 **' > /etc/portage/package.accept_keywords/systemd-utils
+echo 'sys-apps/systemd-utils::localrepo **' > /etc/portage/package.accept_keywords/systemd-utils
 echo 'sys-apps/systemd-utils::gentoo' > /etc/portage/package.mask/systemd-utils
 quickpkg --include-config=y sys-apps/systemd-utils   # C's package, to go back to
-emerge -1 =sys-apps/systemd-utils-262_p9999
+emerge -1 =sys-apps/systemd-utils-262.2_p9999
 ```
+
+The keyword entry names the repository rather than a version, so each
+new `..._p9999` ebuild (one per Gentoo update) is accepted as it comes.
 
 udev runs from early boot, so keep the binary package of the C build: it
 puts C back without compiling, even from a rescue shell (remove
 `/etc/portage/package.mask/systemd-utils`, then `emerge -1K
-=sys-apps/systemd-utils-262`; `emerge -1 =sys-apps/systemd-utils-262`
+=sys-apps/systemd-utils-262.2`; `emerge -1 =sys-apps/systemd-utils-262.2`
 builds it again).  The running udevd keeps the old program until it is
 restarted (`rc-service udev restart`) or the machine reboots.  The flags
 `acl` and `kmod` are always on, and `boot`, `kernel-install`, `sysusers`
@@ -295,6 +314,9 @@ then runs the test suites (so far, the differential cases of phases 1 to 6):
      under test, e.g. `systemd-hwdb update && systemd-hwdb query …`, so each
      build reads what it wrote.
    - `SYSTEMD_DIFF_SHOW=1 cargo test -- --nocapture` prints each case's outcome.
+   - The sandboxes live in `target/difftest`; `SYSTEMD_DIFFTEST_DIR=/short/dir`
+     moves them, for checkouts so deep that socket paths in them overflow
+     `sun_path` (108 bytes).
    - libudev cases run `tests/probe.c`, a small C program that makes libudev calls
      from its command line and prints every result (and errno), built four times:
      against each `libudev.so.1` (by rpath), for x86_64 and x86. They read the real
@@ -360,6 +382,11 @@ then runs the test suites (so far, the differential cases of phases 1 to 6):
    drives, and whole boots compared with C v262's.
 8. **Packaging (done, branch `phase8-ebuild`):** a Gentoo ebuild (a `sys-apps/systemd-utils` drop-in), with a VM
    rehearsal and a rollback through a binary package of the C build.
+
+**Gentoo updates** (after the roadmap, one branch each):
+
+- **262.2 (done, branch `gentoo-262.2`):** `sys-apps/systemd-utils-262.2`, upstream v262.2;
+  ebuild `systemd-utils-262.2_p9999`.
 
 ## Contributing
 

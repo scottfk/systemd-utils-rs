@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 //! `systemd-sysctl`: apply `sysctl.d` settings to /proc/sys.  A port of
-//! systemd's `src/sysctl/sysctl.c` (v262).
+//! systemd's `src/sysctl/sysctl.c` (v262.2).
 
 use shared::conf_files::{CONF_FILES_WARN, conf_file_read, conf_files_list_strv, conf_paths};
 use shared::errno::{is_neg_fs_write_refused, is_privilege, ret_gather, strerror, synthetic};

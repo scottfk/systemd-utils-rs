@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! `ata_id`: read product and serial number from ATA drives.  A port of
-//! systemd's `src/udev/ata_id/ata_id.c` (v262).
+//! systemd's `src/udev/ata_id/ata_id.c` (v262.2).
 
 use shared::errno::{strerror, synthetic};
 use shared::log::{LOG_DEBUG, LOG_WARNING};
