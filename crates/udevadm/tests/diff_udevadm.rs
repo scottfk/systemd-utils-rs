@@ -1179,3 +1179,36 @@ fn builtins_fake_sysfs() {
         c(f(n, &args));
     }
 }
+
+/// `systemd.image_policy=` as the dissect_image builtin parses it: the debug
+/// log has the simplified policy, which shows the default rule unless it's
+/// "ignore" (what C uses when the policy doesn't have one).
+#[test]
+fn image_policy() {
+    for (n, p) in [
+        ("one", "root=unprotected"),
+        ("several", "home=encrypted:root=verity+signed:swap=absent"),
+        ("pflags", "root=unprotected+read-only-on+growfs-off"),
+        ("fstype", "root=unprotected+ext4"),
+        ("unset", "root="),
+        ("redundant", "root=ignore"),
+        ("default_ignore", "root=unprotected:=ignore"),
+        ("default_open", "root=unprotected:=open"),
+        ("default_absent", "=absent:root=unprotected"),
+        ("default_unset", "root=unprotected:="),
+        ("default_dash", "root=unprotected:=-"),
+        ("default_twice", "=open:=ignore"),
+        ("empty", ""),
+        ("ignore", "-"),
+        ("allow", "*"),
+        ("deny", "~"),
+        ("no_equals", "root"),
+        ("twice", "root=open:root=absent"),
+        ("bad_designator", "nosuch=open"),
+        ("bad_flag", "root=nosuch"),
+    ] {
+        c(f(&format!("image_policy_{n}"), &["test-builtin", "dissect_image probe", SDA])
+            .env("SYSTEMD_LOG_LEVEL", "debug")
+            .env("SYSTEMD_PROC_CMDLINE", &format!("systemd.image_policy={p}")));
+    }
+}

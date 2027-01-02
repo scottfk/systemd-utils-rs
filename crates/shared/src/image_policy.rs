@@ -283,7 +283,8 @@ pub fn image_policy_from_string(s: &[u8]) -> Result<ImagePolicy, i32> {
     if let Some(f) = symbolic {
         return Ok(ImagePolicy { default_flags: f, policies: Vec::new() });
     }
-    let mut p = ImagePolicy { default_flags: 0, policies: Vec::new() };
+    // As image_policy_new(): without a default rule, unlisted partitions are ignored.
+    let mut p = ImagePolicy { default_flags: IGNORE, policies: Vec::new() };
     let mut default_specified = false;
     let mut q = Some(s);
     while let Some(e) = extract_first_word(&mut q, Some(b":"), EXTRACT_DONT_COALESCE_SEPARATORS)? {
