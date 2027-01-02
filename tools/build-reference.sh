@@ -4,6 +4,7 @@
 # 20261115 - Created by Claude (claude.ai, Anthropic) - scottfk
 # 20261116 - Also link test-udev-rule-runner (tools/build-rule-runner.sh) - Claude - scottfk
 # 20261214 - Mirror sys-apps/systemd-utils-262.2 (tag v262.2, docdir) - Claude - scottfk
+# 20270102 - Start a build directory afresh when its Meson version, options or flags changed - Claude - scottfk
 #
 # Usage: tools/build-reference.sh [DIR]
 #
@@ -21,6 +22,10 @@
 # changes a compiled file: man pages are off (they need the docbook
 # stylesheets and take minutes), and nothing is installed.
 # Gentoo applies no patches to 262.2 on glibc.
+#
+# An existing build directory is reused only if it was configured by this
+# script with the same Meson version, location, flags and options (recorded
+# in its .reference-config); otherwise it's deleted and set up again.
 
 set -euo pipefail
 
@@ -70,22 +75,42 @@ common=(
 	-Dsshdprivsepdir=no -Dzshcompletiondir=no
 )
 
-if [[ ! -f build/build.ninja ]]; then
-	meson setup build "${common[@]}" --libdir=lib64 \
-		-Dbootloader=disabled -Dkernel-install=false -Dman=disabled \
-		-Dselinux=disabled -Dsysusers=false -Dtmpfiles=true \
-		-Dblkid=enabled -Dlibmount=enabled -Dukify=disabled \
-		-Dacl=enabled -Dkmod=enabled
-fi
+# configure BUILDDIR OPTION... - meson setup, unless BUILDDIR is already set
+# up the same way.  Meson refuses a directory made by another version, and
+# keeps the old options and CFLAGS of one it accepts.
+configure() {
+	local b=$1 stamp=$1/.reference-config want
+	shift
+	want=$(printf '%s\n' "meson $(meson --version)" "dir $(pwd -P)" \
+		"CFLAGS=$CFLAGS" "LDFLAGS=$LDFLAGS" "$@")
+	if [[ -f $b/build.ninja && -f $stamp && $(<"$stamp") == "$want" ]]; then
+		return
+	fi
+	if [[ -e $b ]]; then
+		if [[ ! -d $b/meson-private ]]; then
+			echo "$PWD/$b exists but isn't a Meson build directory, not deleting it" >&2
+			exit 1
+		fi
+		echo "$b: configured differently (or not by this script), starting fresh" >&2
+		rm -rf -- "$b"
+	fi
+	meson setup "$b" "$@"
+	printf '%s\n' "$want" > "$stamp"
+}
+
+configure build "${common[@]}" --libdir=lib64 \
+	-Dbootloader=disabled -Dkernel-install=false -Dman=disabled \
+	-Dselinux=disabled -Dsysusers=false -Dtmpfiles=true \
+	-Dblkid=enabled -Dlibmount=enabled -Dukify=disabled \
+	-Dacl=enabled -Dkmod=enabled
 meson compile -C build
 # upstream's test-udev-rule-runner, for the udevadm tests
 "$here/tools/build-rule-runner.sh" "$PWD" >/dev/null
 
 # The x86 ABI, as meson-multilib builds it: a cross file for gcc -m32, the
 # native-only features off, and only the libudev targets compiled.
-if [[ ! -f build32/build.ninja ]]; then
-	cross=$dir/build32.cross
-	cat > "$cross" <<-EOF
+cross=$(pwd -P)/build32.cross
+cat > "$cross.new" <<-EOF
 	[binaries]
 	c = ['gcc', '-m32']
 	cpp = ['g++', '-m32']
@@ -99,13 +124,14 @@ if [[ ! -f build32/build.ninja ]]; then
 	cpu_family = 'x86'
 	cpu = 'i686'
 	endian = 'little'
-	EOF
-	meson setup build32 "${common[@]}" --libdir=lib --cross-file "$cross" \
-		-Dbootloader=disabled -Dkernel-install=false -Dman=disabled \
-		-Dselinux=disabled -Dsysusers=false -Dtmpfiles=false \
-		-Dblkid=disabled -Dlibmount=disabled -Dukify=disabled \
-		-Dacl=disabled -Dkmod=disabled
-fi
+EOF
+# A new mtime alone would make ninja rerun meson.
+if cmp -s "$cross.new" "$cross"; then rm "$cross.new"; else mv "$cross.new" "$cross"; fi
+configure build32 "${common[@]}" --libdir=lib --cross-file "$cross" \
+	-Dbootloader=disabled -Dkernel-install=false -Dman=disabled \
+	-Dselinux=disabled -Dsysusers=false -Dtmpfiles=false \
+	-Dblkid=disabled -Dlibmount=disabled -Dukify=disabled \
+	-Dacl=disabled -Dkmod=disabled
 meson compile -C build32 libudev src/libudev/libudev.pc
 
 echo "reference: $(pwd) (udevadm $(build/udevadm --version); x86 $(file -bL build32/libudev.so.1 | cut -d, -f1-2))"

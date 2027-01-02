@@ -289,7 +289,7 @@ init scripts are installed unchanged.
 
 ## Testing
 
-`make check` builds the C reference into `../systemd` if it isn't there,
+`make check` builds the C reference into `../systemd` if it's missing or outdated,
 then runs the test suites (so far, the differential cases of phases 1 to 6):
 
 1. **Differential tests.** Each case runs the C program and the port on copies of the
